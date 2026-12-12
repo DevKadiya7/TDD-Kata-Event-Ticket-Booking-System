@@ -1,4 +1,9 @@
+from datetime import UTC, datetime, timedelta
+
 import bcrypt
+from jose import JWTError, jwt
+
+from app.core.config import ALLOWED_JWT_ALGORITHMS, get_settings
 
 MIN_PASSWORD_LENGTH = 8
 MAX_BCRYPT_PASSWORD_BYTES = 72
@@ -39,3 +44,49 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         )
     except (ValueError, UnicodeEncodeError):
         return False
+
+
+def create_access_token(
+    subject: str,
+    expires_delta: timedelta | None = None,
+) -> str:
+    settings = get_settings()
+    if settings.jwt_algorithm not in ALLOWED_JWT_ALGORITHMS:
+        raise ValueError("Configured JWT algorithm is not allowed")
+
+    issued_at = datetime.now(UTC)
+    expires_at = issued_at + (
+        expires_delta
+        if expires_delta is not None
+        else timedelta(minutes=settings.access_token_expire_minutes)
+    )
+    claims = {
+        "sub": subject,
+        "iat": int(issued_at.timestamp()),
+        "exp": int(expires_at.timestamp()),
+    }
+    return jwt.encode(
+        claims,
+        settings.jwt_secret_key.get_secret_value(),
+        algorithm=settings.jwt_algorithm,
+    )
+
+
+def decode_access_token(token: str) -> dict[str, object]:
+    settings = get_settings()
+    if settings.jwt_algorithm not in ALLOWED_JWT_ALGORITHMS:
+        raise ValueError("Configured JWT algorithm is not allowed")
+
+    claims = jwt.decode(
+        token,
+        settings.jwt_secret_key.get_secret_value(),
+        algorithms=[settings.jwt_algorithm],
+    )
+    subject = claims.get("sub")
+    if not isinstance(subject, str) or not subject:
+        raise JWTError("Token subject is missing or invalid")
+    for claim_name in ("exp", "iat"):
+        claim_value = claims.get(claim_name)
+        if isinstance(claim_value, bool) or not isinstance(claim_value, int | float):
+            raise JWTError(f"Token {claim_name} claim is missing or invalid")
+    return claims
