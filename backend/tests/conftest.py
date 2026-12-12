@@ -10,6 +10,9 @@ from sqlalchemy.orm import Session
 from alembic import command
 from alembic.config import Config
 
+if os.getenv("ENVIRONMENT", "").lower() == "test":
+    os.environ.setdefault("JWT_SECRET_KEY", "test-secret-key-with-sufficient-length")
+
 
 @pytest.fixture(scope="session")
 def database_engine():
