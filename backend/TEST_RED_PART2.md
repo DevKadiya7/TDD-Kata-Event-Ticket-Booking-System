@@ -52,3 +52,26 @@ uniqueness/indexes, checks, revision order, upgrade/downgrade, and preservation
 of the authentication table.
 
 Ruff check passed for `app`, `alembic`, and `tests` before the RED run.
+
+## Repository-First RED Run
+
+The repository is a separate implementation milestone, so repository behavior
+was tested before adding its production module:
+
+- **Command:** `python -m pytest -ra --tb=line -p no:cacheprovider tests\integration\test_event_repository.py`
+- **Collected:** 3
+- **Failed:** 3
+- **Errors:** 0
+- **Skipped:** 0
+
+Actual result:
+
+```text
+tests\integration\test_event_repository.py FFF                           [100%]
+======================== 3 failed, 1 warning in 2.10s ========================
+```
+
+All three tests failed during execution because
+`app.repositories.event_repository` did not exist. There were no collection
+errors; repository persistence, retrieval, duplicate rejection and rollback
+remain unimplemented at this point.
