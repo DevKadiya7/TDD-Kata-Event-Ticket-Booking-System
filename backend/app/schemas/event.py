@@ -53,3 +53,10 @@ class EventResponse(BaseModel):
     available_seats: int
     created_at: datetime
     updated_at: datetime
+
+
+class EventPage(BaseModel):
+    items: list[EventResponse]
+    total: int
+    page: int
+    page_size: int

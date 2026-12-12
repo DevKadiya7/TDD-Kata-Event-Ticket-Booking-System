@@ -1,6 +1,8 @@
+import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_role
@@ -9,7 +11,7 @@ from app.db.session import get_db
 from app.models.event import Event
 from app.models.user import Role, User
 from app.repositories.event_repository import EventRepository
-from app.schemas.event import EventCreate, EventResponse
+from app.schemas.event import EventCreate, EventPage, EventResponse
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -38,3 +40,36 @@ def create_event(
             detail="An event with this code already exists",
         ) from error
     return EventResponse.model_validate(created)
+
+
+@router.get("", response_model=EventPage)
+def list_upcoming_events(
+    session: Annotated[Session, Depends(get_db)],
+    page: Annotated[int, Query(ge=1)] = 1,
+    page_size: Annotated[int, Query(ge=1, le=100)] = 20,
+) -> EventPage:
+    events, total = EventRepository(session).list_upcoming(
+        now=datetime.now(UTC),
+        offset=(page - 1) * page_size,
+        limit=page_size,
+    )
+    return EventPage(
+        items=[EventResponse.model_validate(event) for event in events],
+        total=total,
+        page=page,
+        page_size=page_size,
+    )
+
+
+@router.get("/{event_id}", response_model=EventResponse)
+def get_event(
+    event_id: uuid.UUID,
+    session: Annotated[Session, Depends(get_db)],
+) -> EventResponse:
+    event = EventRepository(session).get_by_id(event_id)
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+    return EventResponse.model_validate(event)
