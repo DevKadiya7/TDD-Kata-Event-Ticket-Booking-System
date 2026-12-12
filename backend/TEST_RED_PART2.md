@@ -75,3 +75,22 @@ All three tests failed during execution because
 `app.repositories.event_repository` did not exist. There were no collection
 errors; repository persistence, retrieval, duplicate rejection and rollback
 remain unimplemented at this point.
+
+## Whitespace Constraint Regression RED
+
+The database tests were extended to check tab/newline-only names and venues.
+Before changing the database check expression, the focused run produced:
+
+```text
+collected 49 items / 32 deselected / 17 selected
+tests\unit\test_event_model.py ......                                    [ 35%]
+tests\integration\test_event_database.py ..F..F.....                     [100%]
+FAILED tests/integration/test_event_database.py::test_database_check_constraints_reject_invalid_values[name-\t \n]
+FAILED tests/integration/test_event_database.py::test_database_check_constraints_reject_invalid_values[venue-\t \n]
+=========== 2 failed, 15 passed, 32 deselected, 1 warning in 2.55s ============
+```
+
+PostgreSQL `btrim` removed ordinary spaces but accepted tab/newline-only
+values. The Event model and migration checks were changed to require a
+non-whitespace character. The final Event and combined suites pass those
+regressions.
