@@ -159,7 +159,7 @@ def test_event_uuid_default_generates_uuid():
     id_column = models.Event.__table__.c.id
 
     assert callable(id_column.default.arg)
-    assert isinstance(id_column.default.arg(), uuid.UUID)
+    assert isinstance(id_column.default.arg(None), uuid.UUID)
 
 
 def test_event_timestamps_use_utc_aware_defaults():
@@ -170,8 +170,8 @@ def test_event_timestamps_use_utc_aware_defaults():
 
     assert table.c.created_at.type.timezone is True
     assert table.c.updated_at.type.timezone is True
-    assert created_default().utcoffset().total_seconds() == 0
-    assert updated_default().utcoffset().total_seconds() == 0
+    assert created_default(None).utcoffset().total_seconds() == 0
+    assert updated_default(None).utcoffset().total_seconds() == 0
 
 
 def test_event_model_is_registered_in_shared_metadata():
