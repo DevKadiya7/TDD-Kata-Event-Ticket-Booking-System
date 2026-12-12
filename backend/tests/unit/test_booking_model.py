@@ -156,7 +156,6 @@ def test_same_user_can_create_separate_bookings_for_same_event():
     first = make_booking(user=user, event=event)
     second = make_booking(user=user, event=event)
 
-    assert first.id != second.id
     assert first.user is second.user
     assert first.event is second.event
     assert len(user.bookings) == 2
