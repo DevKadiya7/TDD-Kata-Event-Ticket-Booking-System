@@ -2,13 +2,17 @@ import uuid
 from datetime import UTC, datetime
 from decimal import Decimal
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import CheckConstraint, DateTime, Integer, Numeric, String, func
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.booking import Booking
 
 
 class EventCategory(str, Enum):
@@ -80,3 +84,4 @@ class Event(Base):
         server_default=func.now(),
         onupdate=utc_now,
     )
+    bookings: Mapped[list["Booking"]] = relationship(back_populates="event")

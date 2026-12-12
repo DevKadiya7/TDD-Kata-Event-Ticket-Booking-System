@@ -1,13 +1,17 @@
 import uuid
 from datetime import datetime
 from enum import Enum
+from typing import TYPE_CHECKING
 
 from sqlalchemy import DateTime, Index, String, func, text
 from sqlalchemy import Enum as SqlEnum
 from sqlalchemy.dialects.postgresql import UUID
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.booking import Booking
 
 
 class Role(str, Enum):
@@ -17,9 +21,7 @@ class Role(str, Enum):
 
 class User(Base):
     __tablename__ = "users"
-    __table_args__ = (
-        Index("ix_users_email_lower_unique", func.lower(text("email")), unique=True),
-    )
+    __table_args__ = (Index("ix_users_email_lower_unique", func.lower(text("email")), unique=True),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -40,3 +42,4 @@ class User(Base):
         nullable=False,
         server_default=func.now(),
     )
+    bookings: Mapped[list["Booking"]] = relationship(back_populates="user")
