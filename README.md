@@ -6,8 +6,9 @@ A secure FastAPI and PostgreSQL Event Ticket Booking System developed for the In
 
 Part 1 implements backend foundations and authentication. Part 2 adds the Event
 database foundation: its SQLAlchemy model, Pydantic schemas, repository, and
-PostgreSQL migration. Event management APIs and ticket booking remain out of
-scope.
+PostgreSQL migration, plus Event Management APIs. Part 3 adds the Booking
+database foundation with User/Event relationships and a PostgreSQL migration.
+Booking APIs, cancellation behavior, and seat allocation remain out of scope.
 
 ## Technology Stack
 
@@ -29,7 +30,9 @@ SQLAlchemy models, database session management, and centralized security and
 configuration modules. Part 1 is complete: PostgreSQL persistence, password
 security, JWT authentication, registration/login, and database-backed role
 authorization are implemented. The Event model and persistence foundation are
-also implemented; event APIs and booking remain out of scope.
+also implemented with Event Management APIs. The Booking model and database
+relationships are implemented; booking APIs and booking workflows remain out
+of scope.
 
 ## Database Design
 
@@ -66,7 +69,26 @@ The Event migration creates an `events` table:
 
 Database check constraints protect price, seats, and non-blank text in addition
 to Pydantic request validation. Event timestamps require an explicit timezone at
-the schema boundary. No Event API or booking behavior is included.
+the schema boundary.
+
+The Booking migration creates a `bookings` table:
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | UUID | Primary key |
+| `user_id` | UUID | Required foreign key to `users.id`, indexed |
+| `event_id` | UUID | Required foreign key to `events.id`, indexed |
+| `tickets` | INTEGER | Required, positive |
+| `total_price` | NUMERIC(10,2) | Required, non-negative snapshot of price at booking time |
+| `status` | PostgreSQL enum | `CONFIRMED` or `CANCELLED`; defaults to `CONFIRMED` |
+| `booked_at` | TIMESTAMPTZ | Required, UTC-aware |
+| `cancelled_at` | TIMESTAMPTZ | Nullable |
+
+Bookings belong to one user and one event; each can have multiple bookings.
+Multiple separate bookings for the same user and event are allowed. A Booking
+stores its own total-price snapshot, so a later Event price change does not
+change existing bookings. The Booking foundation does not yet add cancellation
+logic, seat allocation, or booking API endpoints.
 
 ## API Endpoints
 
@@ -274,18 +296,19 @@ substitute. Database fixtures roll back changes between tests, and migration
 tests verify upgrade and downgrade. Test-first development is required, with
 test and implementation commits kept separate.
 
-Latest combined Part 1 and Part 2 verification: **187 passed, 0 failed, 0
-skipped**, including PostgreSQL-backed Event API, repository, persistence,
-migration, and authentication tests. Pytest reports one upstream
-Starlette/AnyIO deprecation warning. Run all tests with
+Latest combined Part 1, Part 2, and Booking database foundation verification:
+**219 passed, 0 failed, 0 skipped**, including PostgreSQL-backed authentication,
+Event API, Booking persistence, and migration upgrade/downgrade tests. Pytest
+reports one upstream Starlette/AnyIO deprecation warning. Run all tests with
 `python -m pytest -ra` from `backend`. `ruff check app alembic tests` passes;
-Ruff format checking passes for the Event API implementation and test files.
-The whole-project `ruff format --check app alembic tests` reports 10 existing
-files outside this API change that would be reformatted; they were left
+Ruff format checking passes for the Booking model, migration, and test files.
+The whole-project `ruff format --check app alembic tests` reports 8 existing
+files outside this Booking change that would be reformatted; they were left
 untouched. Historical test-first RED evidence is in
 [`backend/TEST_RED.md`](backend/TEST_RED.md),
 [`backend/TEST_RED_PART2.md`](backend/TEST_RED_PART2.md), and
-[`backend/TEST_RED_PART2_API.md`](backend/TEST_RED_PART2_API.md).
+[`backend/TEST_RED_PART2_API.md`](backend/TEST_RED_PART2_API.md), with Booking
+test-first evidence in [`backend/TEST_RED_PART3.md`](backend/TEST_RED_PART3.md).
 
 ## My AI Usage
 
