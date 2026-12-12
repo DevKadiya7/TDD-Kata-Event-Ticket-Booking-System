@@ -5,10 +5,10 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_role
-from app.core.exceptions import DuplicateEventCodeError
 from app.db.session import get_db
 from app.models.event import Event
 from app.models.user import Role, User
@@ -36,11 +36,14 @@ def create_event(
     event = Event(**request.model_dump())
     try:
         created = EventRepository(session).create(event)
-    except DuplicateEventCodeError as error:
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="An event with this code already exists",
-        ) from error
+    except IntegrityError as error:
+        diagnostic = getattr(error.orig, "diag", None)
+        if getattr(diagnostic, "constraint_name", None) == "ix_events_event_code":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An event with this code already exists",
+            ) from error
+        raise
     return EventResponse.model_validate(created)
 
 

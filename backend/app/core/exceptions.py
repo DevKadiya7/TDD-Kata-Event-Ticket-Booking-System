@@ -4,7 +4,3 @@ class DuplicateEmailError(ValueError):
 
 class InvalidCredentialsError(ValueError):
     """Raised for any login failure without disclosing which credential was invalid."""
-
-
-class DuplicateEventCodeError(ValueError):
-    """Raised when an event code is already assigned to another event."""

@@ -6,7 +6,6 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.exceptions import DuplicateEventCodeError
 from app.models.event import Event, EventCategory
 
 
@@ -74,9 +73,7 @@ class EventRepository:
         count_statement = select(func.count()).select_from(Event).where(*filters)
         total = self._session.scalar(count_statement)
         statement = (
-            statement_filters.order_by(Event.event_datetime, Event.id)
-            .offset(offset)
-            .limit(limit)
+            statement_filters.order_by(Event.event_datetime, Event.id).offset(offset).limit(limit)
         )
         return list(self._session.scalars(statement)), total or 0
 
@@ -85,12 +82,8 @@ class EventRepository:
         try:
             self._session.commit()
             self._session.refresh(event)
-        except IntegrityError as error:
+        except IntegrityError:
             self._session.rollback()
-            diagnostic = getattr(error.orig, "diag", None)
-            constraint_name = getattr(diagnostic, "constraint_name", None)
-            if constraint_name == "ix_events_event_code":
-                raise DuplicateEventCodeError("Event code already exists") from error
             raise
         return event
 
