@@ -4,7 +4,10 @@
 
 A secure FastAPI and PostgreSQL Event Ticket Booking System developed for the Incubyte technical assessment.
 
-Part 1 implements backend foundations and authentication. Event management and ticket booking are intentionally out of scope.
+Part 1 implements backend foundations and authentication. Part 2 adds the Event
+database foundation: its SQLAlchemy model, Pydantic schemas, repository, and
+PostgreSQL migration. Event management APIs and ticket booking remain out of
+scope.
 
 ## Technology Stack
 
@@ -25,7 +28,8 @@ The application separates API routes, Pydantic schemas, services, repositories,
 SQLAlchemy models, database session management, and centralized security and
 configuration modules. Part 1 is complete: PostgreSQL persistence, password
 security, JWT authentication, registration/login, and database-backed role
-authorization are implemented. Event management and booking remain out of scope.
+authorization are implemented. The Event model and persistence foundation are
+also implemented; event APIs and booking remain out of scope.
 
 ## Database Design
 
@@ -43,6 +47,26 @@ The initial Alembic migration creates a PostgreSQL `users` table:
 Application registration normalizes email before persistence. The database also
 has a unique index on `lower(email)` to protect against case-only duplicate
 values. Public registration always assigns the `USER` role.
+
+The Event migration creates an `events` table:
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | UUID | Primary key |
+| `event_code` | VARCHAR(50) | Required, unique, indexed |
+| `name` | VARCHAR(255) | Required, not blank |
+| `venue` | VARCHAR(255) | Required, not blank |
+| `category` | PostgreSQL enum | `CONCERT`, `CONFERENCE`, `SPORTS`, `THEATRE`, `OTHER` |
+| `event_datetime` | TIMESTAMPTZ | Required |
+| `ticket_price` | NUMERIC(10,2) | Required, non-negative |
+| `total_seats` | INTEGER | Required, positive |
+| `available_seats` | INTEGER | Required, between zero and total seats |
+| `created_at` | TIMESTAMPTZ | Required, UTC-aware |
+| `updated_at` | TIMESTAMPTZ | Required, UTC-aware |
+
+Database check constraints protect price, seats, and non-blank text in addition
+to Pydantic request validation. Event timestamps require an explicit timezone at
+the schema boundary. No Event API or booking behavior is included.
 
 ## API Endpoints
 
@@ -91,7 +115,8 @@ database. The provided `.env.example` maps the test service to host port `5433`.
 ## Database Migrations
 
 Set `DATABASE_URL` in `backend/.env` for development database work. The initial
-migration creates the `users` table:
+migration creates `users`; the next migration creates `events` without changing
+the authentication table:
 
 ```powershell
 cd backend
@@ -159,11 +184,12 @@ substitute. Database fixtures roll back changes between tests, and migration
 tests verify upgrade and downgrade. Test-first development is required, with
 test and implementation commits kept separate.
 
-Latest Part 1 verification: **59 passed, 0 failed, 0 skipped**. The two
-PostgreSQL migration tests also pass independently. Ruff passes for `app`,
-`alembic`, and `tests`. Pytest reports one upstream Starlette/AnyIO deprecation
-warning. Historical test-first RED results are recorded in
-[`backend/TEST_RED.md`](backend/TEST_RED.md).
+Latest combined Part 1 and Part 2 verification: **117 passed, 0 failed, 0
+skipped** against PostgreSQL. Event-only tests: **58 passed**. All eight
+authentication and Event migration tests pass; Ruff passes for `app`, `alembic`,
+and `tests`. Pytest reports one upstream Starlette/AnyIO deprecation warning.
+Test-first RED evidence is in [`backend/TEST_RED.md`](backend/TEST_RED.md) and
+[`backend/TEST_RED_PART2.md`](backend/TEST_RED_PART2.md).
 
 ## My AI Usage
 

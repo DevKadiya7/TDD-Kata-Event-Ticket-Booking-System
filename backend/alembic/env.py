@@ -4,6 +4,7 @@ from logging.config import fileConfig
 from sqlalchemy import create_engine
 from sqlalchemy.engine import URL, make_url
 
+import app.models  # noqa: F401
 from alembic import context
 from app.db.base import Base
 

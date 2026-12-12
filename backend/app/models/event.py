@@ -26,8 +26,8 @@ def utc_now() -> datetime:
 class Event(Base):
     __tablename__ = "events"
     __table_args__ = (
-        CheckConstraint("length(btrim(name)) > 0", name="ck_events_name_non_blank"),
-        CheckConstraint("length(btrim(venue)) > 0", name="ck_events_venue_non_blank"),
+        CheckConstraint("name ~ '[^[:space:]]'", name="ck_events_name_non_blank"),
+        CheckConstraint("venue ~ '[^[:space:]]'", name="ck_events_venue_non_blank"),
         CheckConstraint(
             "ticket_price >= 0",
             name="ck_events_ticket_price_non_negative",
