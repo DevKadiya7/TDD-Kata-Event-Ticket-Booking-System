@@ -1,0 +1,36 @@
+[project]
+name = "event-ticket-booking-backend"
+version = "0.1.0"
+description = "Secure FastAPI backend for the Event Ticket Booking System assessment"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.115.12",
+  "uvicorn[standard]==0.34.2",
+  "SQLAlchemy==2.0.40",
+  "alembic==1.15.2",
+  "psycopg[binary]==3.2.7",
+  "pydantic==2.11.4",
+  "pydantic-settings==2.9.1",
+  "python-jose[cryptography]==3.4.0",
+  "bcrypt==4.3.0",
+]
+
+[project.optional-dependencies]
+test = [
+  "pytest==8.3.5",
+  "pytest-cov==6.1.1",
+  "httpx==0.28.1",
+  "ruff==0.11.10",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers --strict-config"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
