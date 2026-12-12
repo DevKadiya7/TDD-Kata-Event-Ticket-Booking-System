@@ -24,8 +24,8 @@ Part 1 implements backend foundations and authentication. Event management and t
 The application separates API routes, Pydantic schemas, services, repositories,
 SQLAlchemy models, database session management, and centralized security and
 configuration modules. Phase 1 database foundation is implemented. Authentication
-functionality remains in progress; password hashing and policy validation are
-implemented.
+functionality remains in progress; password hashing, policy validation, and
+JWT token functions are implemented.
 
 ## Database Design
 
@@ -129,6 +129,14 @@ implementation is completed.
 Passwords must contain at least 8 characters and at most 72 UTF-8 bytes to
 remain compatible with bcrypt's input limit. Passwords are salted and hashed
 with bcrypt; plaintext passwords are not stored.
+
+## JWT Security
+
+JWT access tokens are signed using the configured `JWT_SECRET_KEY` and
+`JWT_ALGORITHM`. Only the HMAC algorithms HS256, HS384, and HS512 are allowed;
+the configured algorithm must be on that allowlist. Tokens contain the user ID
+in `sub`, with `iat` and `exp` claims. The default lifetime is 30 minutes.
+Generate a unique secret for each environment and do not commit it.
 
 ## Testing
 
