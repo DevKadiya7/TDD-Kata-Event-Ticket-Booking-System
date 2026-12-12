@@ -23,9 +23,9 @@ Part 1 implements backend foundations and authentication. Event management and t
 
 The application separates API routes, Pydantic schemas, services, repositories,
 SQLAlchemy models, database session management, and centralized security and
-configuration modules. Phase 1 database foundation is implemented. Authentication
-functionality remains in progress; password hashing, policy validation, and
-JWT token functions are implemented.
+configuration modules. Part 1 is complete: PostgreSQL persistence, password
+security, JWT authentication, registration/login, and database-backed role
+authorization are implemented. Event management and booking remain out of scope.
 
 ## Database Design
 
@@ -40,9 +40,9 @@ The initial Alembic migration creates a PostgreSQL `users` table:
 | `role` | PostgreSQL enum | `USER` or `ADMIN`; defaults to `USER` |
 | `created_at` | TIMESTAMPTZ | Required; database-generated timestamp |
 
-Application registration will normalize email before persistence. The database
-also has a unique index on `lower(email)` to protect against case-only duplicate
-values.
+Application registration normalizes email before persistence. The database also
+has a unique index on `lower(email)` to protect against case-only duplicate
+values. Public registration always assigns the `USER` role.
 
 ## API Endpoints
 
@@ -105,9 +105,14 @@ In `ENVIRONMENT=test`, Alembic uses `TEST_DATABASE_URL` instead of
 
 ## Running the Backend
 
-The application entry point and authentication routes have not yet been
-implemented. Backend startup instructions will be finalized after the
-authentication API phase.
+After configuring `DATABASE_URL` and applying migrations, start the API from
+the `backend` directory:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+```
+
+The interactive API documentation is available at `http://127.0.0.1:8000/docs`.
 
 ## Authentication API
 
@@ -121,8 +126,9 @@ The Part 1 API contract is:
   bearer access token.
 - `GET /health` — public health status.
 
-Request and response schemas and Swagger details will be documented as the API
-implementation is completed.
+Request and response schemas are available in the generated OpenAPI
+documentation at `/docs`. Authentication failures use generic login responses;
+protected routes look up the user and role from PostgreSQL on each request.
 
 ## Password Policy
 
@@ -148,13 +154,17 @@ Run tests from `backend` after setting `TEST_DATABASE_URL` and
 .\.venv\Scripts\ruff.exe check app alembic tests
 ```
 
-Test-first development is required. Test and implementation commits are kept
-separate. Database integration tests run against PostgreSQL, not SQLite.
-Current Phase 1 verification: 7 database and migration tests pass; the full
-suite collects 59 tests, of which 7 pass and 52 remain RED for authentication
-features not yet implemented. Full results are recorded in
+The test suite uses an isolated PostgreSQL database; SQLite is not used as a
+substitute. Database fixtures roll back changes between tests, and migration
+tests verify upgrade and downgrade. Test-first development is required, with
+test and implementation commits kept separate.
+
+Latest Part 1 verification: **59 passed, 0 failed, 0 skipped**. The two
+PostgreSQL migration tests also pass independently. Ruff passes for `app`,
+`alembic`, and `tests`. Pytest reports one upstream Starlette/AnyIO deprecation
+warning. Historical test-first RED results are recorded in
 [`backend/TEST_RED.md`](backend/TEST_RED.md).
 
-## # My AI Usage
+## My AI Usage
 
 GitHub Copilot is being used to assist with architecture, test design, debugging, documentation, and implementation. All generated work is reviewed and verified through tests and Git inspection. ChatGPT usage is not represented unless a tool export is genuinely provided. No claimed AI history is fabricated.
