@@ -11,7 +11,7 @@ Part 1 implements backend foundations and authentication. Event management and t
 - Python 3.12+
 - FastAPI
 - SQLAlchemy 2.0
-- PostgreSQL 16
+- PostgreSQL 16+ (development and testing)
 - Alembic
 - Pydantic v2 / pydantic-settings
 - bcrypt
@@ -21,11 +21,27 @@ Part 1 implements backend foundations and authentication. Event management and t
 
 ## Backend Architecture
 
-The application uses API routes, Pydantic schemas, service and repository layers, SQLAlchemy models, and centralized security/configuration modules.
+The application separates API routes, Pydantic schemas, services, repositories,
+SQLAlchemy models, database session management, and centralized security and
+configuration modules. Phase 1 database foundation is implemented. Authentication
+functionality remains in progress.
 
 ## Database Design
 
-The `users` table contains UUID primary key, name, normalized unique email, bcrypt password hash, controlled USER/ADMIN role, and UTC creation timestamp.
+The initial Alembic migration creates a PostgreSQL `users` table:
+
+| Column | Type | Constraints |
+|---|---|---|
+| `id` | UUID | Primary key |
+| `name` | VARCHAR(255) | Required |
+| `email` | VARCHAR(320) | Required, unique, indexed, case-insensitive unique index |
+| `hashed_password` | VARCHAR(255) | Required |
+| `role` | PostgreSQL enum | `USER` or `ADMIN`; defaults to `USER` |
+| `created_at` | TIMESTAMPTZ | Required; database-generated timestamp |
+
+Application registration will normalize email before persistence. The database
+also has a unique index on `lower(email)` to protect against case-only duplicate
+values.
 
 ## API Endpoints
 
@@ -36,7 +52,20 @@ The `users` table contains UUID primary key, name, normalized unique email, bcry
 
 ## Environment Configuration
 
-Copy `backend/.env.example` to `backend/.env` and provide local values. Never commit the real `.env` file.
+Copy `backend/.env.example` to `backend/.env` and replace the placeholders with
+local values. Never commit the real `.env` file. `DATABASE_URL` is used for
+development, while `TEST_DATABASE_URL` is reserved for an isolated PostgreSQL
+test database.
+
+Install backend dependencies and create the local environment file:
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+Copy-Item .env.example .env
+```
 
 Generate a JWT secret with:
 
@@ -46,21 +75,70 @@ python -c "import secrets; print(secrets.token_urlsafe(64))"
 
 ## PostgreSQL Test Database
 
-Use Docker Compose with variables supplied through a local untracked environment file:
+Use the local environment file to start the isolated PostgreSQL test service:
+
+```powershell
+cd ..
+docker compose --env-file backend\.env up -d postgres-test
+```
+
+The test database is expected to be local and its name must contain `test`.
+The test fixtures use a PostgreSQL connection and roll back each test's outer
+transaction. Never point `TEST_DATABASE_URL` at a development or production
+database. The provided `.env.example` maps the test service to host port `5433`.
+
+## Database Migrations
+
+Set `DATABASE_URL` in `backend/.env` for development database work. The initial
+migration creates the `users` table:
 
 ```powershell
 cd backend
-python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-cd ..
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m alembic downgrade base
 ```
 
-Detailed migration and test commands will be added as implementation progresses.
+In `ENVIRONMENT=test`, Alembic uses `TEST_DATABASE_URL` instead of
+`DATABASE_URL`.
+
+## Running the Backend
+
+The application entry point and authentication routes have not yet been
+implemented. Backend startup instructions will be finalized after the
+authentication API phase.
+
+## Authentication API
+
+The Part 1 API contract is:
+
+- `POST /api/auth/register` — public registration; successful response `201`,
+  duplicate email response `409`.
+- `POST /api/auth/login` — public login; successful response `200`, invalid
+  credentials response `401`.
+- `GET /api/auth/me` — protected current-user identity endpoint; requires a
+  bearer access token.
+- `GET /health` — public health status.
+
+Request and response schemas and Swagger details will be documented as the API
+implementation is completed.
 
 ## Testing
 
-Test-first development is required. Test and implementation commits are kept separate.
+Run tests from `backend` after setting `TEST_DATABASE_URL` and
+`ENVIRONMENT=test`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -ra
+.\.venv\Scripts\ruff.exe check app alembic tests
+```
+
+Test-first development is required. Test and implementation commits are kept
+separate. Database integration tests run against PostgreSQL, not SQLite.
+Current Phase 1 verification: 7 database and migration tests pass; the full
+suite collects 59 tests, of which 7 pass and 52 remain RED for authentication
+features not yet implemented. Full results are recorded in
+[`backend/TEST_RED.md`](backend/TEST_RED.md).
 
 ## # My AI Usage
 
