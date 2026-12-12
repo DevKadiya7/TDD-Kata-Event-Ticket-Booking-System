@@ -1,8 +1,15 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
+from typing import Self
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+    model_validator,
+)
 
 from app.models.event import EventCategory
 
@@ -60,3 +67,33 @@ class EventPage(BaseModel):
     total: int
     page: int
     page_size: int
+
+
+class EventSearch(BaseModel):
+    name: str | None = None
+    venue: str | None = None
+    category: EventCategory | None = None
+    start_date: date | None = None
+    end_date: date | None = None
+    min_price: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    max_price: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    page: int = Field(default=1, ge=1)
+    page_size: int = Field(default=20, ge=1, le=100)
+
+    @field_validator("name", "venue")
+    @classmethod
+    def normalize_search_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        return normalized or None
+
+    @model_validator(mode="after")
+    def validate_ranges(self) -> Self:
+        if self.start_date is not None and self.end_date is not None:
+            if self.start_date > self.end_date:
+                raise ValueError("start_date must be on or before end_date")
+        if self.min_price is not None and self.max_price is not None:
+            if self.min_price > self.max_price:
+                raise ValueError("min_price must not exceed max_price")
+        return self

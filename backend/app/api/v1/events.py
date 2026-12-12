@@ -11,7 +11,7 @@ from app.db.session import get_db
 from app.models.event import Event
 from app.models.user import Role, User
 from app.repositories.event_repository import EventRepository
-from app.schemas.event import EventCreate, EventPage, EventResponse
+from app.schemas.event import EventCreate, EventPage, EventResponse, EventSearch
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -58,6 +58,30 @@ def list_upcoming_events(
         total=total,
         page=page,
         page_size=page_size,
+    )
+
+
+@router.get("/search", response_model=EventPage)
+def search_events(
+    session: Annotated[Session, Depends(get_db)],
+    filters: Annotated[EventSearch, Query()],
+) -> EventPage:
+    events, total = EventRepository(session).search(
+        name=filters.name,
+        venue=filters.venue,
+        category=filters.category,
+        start_date=filters.start_date,
+        end_date=filters.end_date,
+        min_price=filters.min_price,
+        max_price=filters.max_price,
+        offset=(filters.page - 1) * filters.page_size,
+        limit=filters.page_size,
+    )
+    return EventPage(
+        items=[EventResponse.model_validate(event) for event in events],
+        total=total,
+        page=filters.page,
+        page_size=filters.page_size,
     )
 
 
