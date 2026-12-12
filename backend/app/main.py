@@ -8,3 +8,8 @@ app = FastAPI(
     description="Authentication API for the Incubyte assessment.",
 )
 app.include_router(auth_router)
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "healthy"}
