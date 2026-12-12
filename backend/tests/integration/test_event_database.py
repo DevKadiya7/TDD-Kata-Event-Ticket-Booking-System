@@ -79,8 +79,10 @@ def test_duplicate_event_code_is_rejected(db_session):
     [
         ("name", ""),
         ("name", "   "),
+        ("name", "\t \n"),
         ("venue", ""),
         ("venue", "   "),
+        ("venue", "\t \n"),
         ("ticket_price", Decimal("-0.01")),
         ("total_seats", 0),
         ("total_seats", -1),

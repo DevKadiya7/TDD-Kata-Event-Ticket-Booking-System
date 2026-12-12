@@ -64,7 +64,7 @@ def test_required_event_fields_cannot_be_missing(field: str):
 
 
 @pytest.mark.parametrize("field", ["name", "venue"])
-@pytest.mark.parametrize("value", ["", "   "])
+@pytest.mark.parametrize("value", ["", "   ", "\t \n"])
 def test_event_name_and_venue_cannot_be_blank(field: str, value: str):
     schemas = event_schemas()
 
