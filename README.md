@@ -24,7 +24,8 @@ Part 1 implements backend foundations and authentication. Event management and t
 The application separates API routes, Pydantic schemas, services, repositories,
 SQLAlchemy models, database session management, and centralized security and
 configuration modules. Phase 1 database foundation is implemented. Authentication
-functionality remains in progress.
+functionality remains in progress; password hashing and policy validation are
+implemented.
 
 ## Database Design
 
@@ -122,6 +123,12 @@ The Part 1 API contract is:
 
 Request and response schemas and Swagger details will be documented as the API
 implementation is completed.
+
+## Password Policy
+
+Passwords must contain at least 8 characters and at most 72 UTF-8 bytes to
+remain compatible with bcrypt's input limit. Passwords are salted and hashed
+with bcrypt; plaintext passwords are not stored.
 
 ## Testing
 
