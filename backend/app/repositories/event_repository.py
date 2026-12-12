@@ -93,3 +93,12 @@ class EventRepository:
                 raise DuplicateEventCodeError("Event code already exists") from error
             raise
         return event
+
+    def update(self, event: Event) -> Event:
+        try:
+            self._session.commit()
+            self._session.refresh(event)
+        except IntegrityError:
+            self._session.rollback()
+            raise
+        return event

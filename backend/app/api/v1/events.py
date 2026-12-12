@@ -3,6 +3,8 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import require_role
@@ -11,7 +13,7 @@ from app.db.session import get_db
 from app.models.event import Event
 from app.models.user import Role, User
 from app.repositories.event_repository import EventRepository
-from app.schemas.event import EventCreate, EventPage, EventResponse, EventSearch
+from app.schemas.event import EventCreate, EventPage, EventResponse, EventSearch, EventUpdate
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -97,3 +99,49 @@ def get_event(
             detail="Event not found",
         )
     return EventResponse.model_validate(event)
+
+
+@router.patch(
+    "/{event_id}",
+    response_model=EventResponse,
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+        status.HTTP_403_FORBIDDEN: {"description": "Administrator role required"},
+        status.HTTP_404_NOT_FOUND: {"description": "Event not found"},
+    },
+)
+def update_event(
+    event_id: uuid.UUID,
+    request: EventUpdate,
+    session: Annotated[Session, Depends(get_db)],
+    _admin: Annotated[User, Depends(require_role(Role.ADMIN))],
+) -> EventResponse:
+    repository = EventRepository(session)
+    event = repository.get_by_id(event_id)
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+
+    updates = request.model_dump(exclude_unset=True)
+    complete_event = {
+        "event_code": event.event_code,
+        "name": event.name,
+        "venue": event.venue,
+        "category": event.category,
+        "event_datetime": event.event_datetime,
+        "ticket_price": event.ticket_price,
+        "total_seats": event.total_seats,
+        "available_seats": event.available_seats,
+        **updates,
+    }
+    try:
+        validated = EventCreate(**complete_event)
+    except ValidationError as error:
+        raise RequestValidationError(error.errors()) from error
+    for field, value in validated.model_dump().items():
+        if field != "event_code":
+            setattr(event, field, value)
+    updated = repository.update(event)
+    return EventResponse.model_validate(updated)

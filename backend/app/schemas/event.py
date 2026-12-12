@@ -46,6 +46,48 @@ class EventCreate(BaseModel):
         return self
 
 
+class EventUpdate(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    venue: str | None = Field(default=None, min_length=1, max_length=255)
+    category: EventCategory | None = None
+    event_datetime: datetime | None = None
+    ticket_price: Decimal | None = Field(
+        default=None,
+        ge=0,
+        max_digits=10,
+        decimal_places=2,
+    )
+    total_seats: int | None = Field(default=None, gt=0)
+    available_seats: int | None = Field(default=None, ge=0)
+
+    @field_validator("name", "venue")
+    @classmethod
+    def normalize_update_text(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        normalized = value.strip()
+        if not normalized:
+            raise ValueError("Value must not be blank")
+        return normalized
+
+    @field_validator("event_datetime")
+    @classmethod
+    def require_timezone_aware_update_datetime(cls, value: datetime | None) -> datetime | None:
+        if value is not None and (value.tzinfo is None or value.utcoffset() is None):
+            raise ValueError("Event datetime must include a timezone")
+        return value
+
+    @model_validator(mode="after")
+    def validate_update_fields(self) -> Self:
+        if not self.model_fields_set:
+            raise ValueError("At least one mutable field must be provided")
+        if any(getattr(self, field) is None for field in self.model_fields_set):
+            raise ValueError("Event fields cannot be null")
+        return self
+
+
 class EventResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
