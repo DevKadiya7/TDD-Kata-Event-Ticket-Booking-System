@@ -74,6 +74,12 @@ the schema boundary. No Event API or booking behavior is included.
 - `POST /api/auth/login`
 - `GET /api/auth/me`
 - `GET /health`
+- `POST /api/events`
+- `GET /api/events`
+- `GET /api/events/search`
+- `GET /api/events/{event_id}`
+- `PATCH /api/events/{event_id}`
+- `DELETE /api/events/{event_id}`
 
 ## Environment Configuration
 
@@ -155,6 +161,90 @@ Request and response schemas are available in the generated OpenAPI
 documentation at `/docs`. Authentication failures use generic login responses;
 protected routes look up the user and role from PostgreSQL on each request.
 
+## Event Management API
+
+The Event API uses the existing database-backed authentication dependency:
+
+| Endpoint | Access | Success |
+|---|---|---|
+| `POST /api/events` | ADMIN | `201 Created`, Event response |
+| `GET /api/events` | Public | `200 OK`, paginated upcoming Events |
+| `GET /api/events/search` | Public | `200 OK`, paginated filtered Events |
+| `GET /api/events/{event_id}` | Public | `200 OK`, Event response |
+| `PATCH /api/events/{event_id}` | ADMIN | `200 OK`, updated Event response |
+| `DELETE /api/events/{event_id}` | ADMIN | `204 No Content` |
+
+ADMIN is read from the database for each protected operation. USER and
+unauthenticated callers cannot create, update, or delete events. The request
+body cannot set roles. Event codes are immutable after creation.
+
+Create an event with an ADMIN bearer token:
+
+```http
+POST /api/events
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{
+  "event_code": "SUMMER-CONCERT-001",
+  "name": "Summer Concert",
+  "venue": "Main Hall",
+  "category": "CONCERT",
+  "event_datetime": "2027-07-10T19:30:00+00:00",
+  "ticket_price": "49.95",
+  "total_seats": 500,
+  "available_seats": 500
+}
+```
+
+The response contains the event ID, event fields, and UTC-aware `created_at`
+and `updated_at` timestamps. Monetary values are serialized as decimal strings.
+The same Event object is returned by detail and update operations.
+
+Public list and search responses use this envelope:
+
+```json
+{
+  "items": [],
+  "total": 0,
+  "page": 1,
+  "page_size": 20
+}
+```
+
+`GET /api/events?page=1&page_size=20` lists upcoming events ordered by event
+datetime, then ID. An event is upcoming when its timezone-aware event datetime
+is greater than or equal to the current UTC time. `page` starts at 1;
+`page_size` defaults to 20 and must be between 1 and 100.
+
+`GET /api/events/search` accepts any combination of:
+
+| Query parameter | Behavior |
+|---|---|
+| `name` | Case-insensitive substring match |
+| `venue` | Case-insensitive substring match |
+| `category` | Exact category: `CONCERT`, `CONFERENCE`, `SPORTS`, `THEATRE`, `OTHER` |
+| `start_date` | Inclusive UTC calendar date lower bound |
+| `end_date` | Inclusive UTC calendar date upper bound |
+| `min_price` | Inclusive minimum `NUMERIC(10,2)` price |
+| `max_price` | Inclusive maximum `NUMERIC(10,2)` price |
+| `page`, `page_size` | Same pagination rules as the public list |
+
+Example: `/api/events/search?name=jazz&category=CONCERT&min_price=25.00&start_date=2027-07-01&page=1&page_size=10`.
+Search filtering, count, ordering, and pagination execute in PostgreSQL.
+
+`PATCH /api/events/{event_id}` accepts one or more mutable fields, for example:
+
+```json
+{"name": "Updated Concert", "ticket_price": "59.95"}
+```
+
+Omitted fields are preserved. Empty updates, null values, unknown fields,
+invalid categories, naive datetimes, invalid prices, and inconsistent seat
+counts return `422 Unprocessable Entity`. Other relevant errors are `401`
+for missing/invalid authentication, `403` for a non-ADMIN caller, `404` for
+unknown events, and `409` for duplicate event codes. Invalid UUIDs return `422`.
+
 ## Password Policy
 
 Passwords must contain at least 8 characters and at most 72 UTF-8 bytes to
@@ -184,12 +274,18 @@ substitute. Database fixtures roll back changes between tests, and migration
 tests verify upgrade and downgrade. Test-first development is required, with
 test and implementation commits kept separate.
 
-Latest combined Part 1 and Part 2 verification: **117 passed, 0 failed, 0
-skipped** against PostgreSQL. Event-only tests: **58 passed**. All eight
-authentication and Event migration tests pass; Ruff passes for `app`, `alembic`,
-and `tests`. Pytest reports one upstream Starlette/AnyIO deprecation warning.
-Test-first RED evidence is in [`backend/TEST_RED.md`](backend/TEST_RED.md) and
-[`backend/TEST_RED_PART2.md`](backend/TEST_RED_PART2.md).
+Latest combined Part 1 and Part 2 verification: **187 passed, 0 failed, 0
+skipped**, including PostgreSQL-backed Event API, repository, persistence,
+migration, and authentication tests. Pytest reports one upstream
+Starlette/AnyIO deprecation warning. Run all tests with
+`python -m pytest -ra` from `backend`. `ruff check app alembic tests` passes;
+Ruff format checking passes for the Event API implementation and test files.
+The whole-project `ruff format --check app alembic tests` reports 10 existing
+files outside this API change that would be reformatted; they were left
+untouched. Historical test-first RED evidence is in
+[`backend/TEST_RED.md`](backend/TEST_RED.md),
+[`backend/TEST_RED_PART2.md`](backend/TEST_RED_PART2.md), and
+[`backend/TEST_RED_PART2_API.md`](backend/TEST_RED_PART2_API.md).
 
 ## My AI Usage
 
