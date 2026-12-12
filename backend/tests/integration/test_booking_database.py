@@ -159,11 +159,12 @@ def test_status_persists_as_confirmed_and_cancelled(db_session):
     models = booking_models()
     user, event = persist_parents(db_session)
     confirmed = make_booking(user, event)
+    cancelled_at = datetime(2026, 12, 12, 12, 0, tzinfo=UTC)
     cancelled = make_booking(
         user,
         event,
         status=models.BookingStatus.CANCELLED,
-        cancelled_at=datetime(2026, 12, 12, 12, 0, tzinfo=UTC),
+        cancelled_at=cancelled_at,
     )
     db_session.add_all([confirmed, cancelled])
     db_session.commit()
@@ -172,7 +173,8 @@ def test_status_persists_as_confirmed_and_cancelled(db_session):
     assert db_session.get(models.Booking, confirmed.id).status is models.BookingStatus.CONFIRMED
     persisted_cancelled = db_session.get(models.Booking, cancelled.id)
     assert persisted_cancelled.status is models.BookingStatus.CANCELLED
-    assert persisted_cancelled.cancelled_at.utcoffset().total_seconds() == 0
+    assert persisted_cancelled.cancelled_at.tzinfo is not None
+    assert persisted_cancelled.cancelled_at.astimezone(UTC) == cancelled_at
 
 
 def test_booking_timestamp_persists_as_timezone_aware_utc(db_session):
