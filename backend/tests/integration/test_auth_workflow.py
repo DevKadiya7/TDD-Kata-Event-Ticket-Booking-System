@@ -65,14 +65,14 @@ def test_login_password_is_not_returned(db_session):
         "/api/auth/register",
         json={
             "name": "Dev",
-            "email": "no-password@example.com",
+            "email": "safe-account@example.com",
             "password": "SecurePassword123",
         },
     )
 
     response = client.post(
         "/api/auth/login",
-        json={"email": "no-password@example.com", "password": "SecurePassword123"},
+        json={"email": "safe-account@example.com", "password": "SecurePassword123"},
     )
 
     assert "password" not in response.text
