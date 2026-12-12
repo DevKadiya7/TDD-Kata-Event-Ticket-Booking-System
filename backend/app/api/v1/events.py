@@ -2,7 +2,7 @@ import uuid
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
@@ -145,3 +145,29 @@ def update_event(
             setattr(event, field, value)
     updated = repository.update(event)
     return EventResponse.model_validate(updated)
+
+
+@router.delete(
+    "/{event_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    response_class=Response,
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+        status.HTTP_403_FORBIDDEN: {"description": "Administrator role required"},
+        status.HTTP_404_NOT_FOUND: {"description": "Event not found"},
+    },
+)
+def delete_event(
+    event_id: uuid.UUID,
+    session: Annotated[Session, Depends(get_db)],
+    _admin: Annotated[User, Depends(require_role(Role.ADMIN))],
+) -> Response:
+    repository = EventRepository(session)
+    event = repository.get_by_id(event_id)
+    if event is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        )
+    repository.delete(event)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
