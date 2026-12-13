@@ -2,10 +2,15 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import (
+    EventAlreadyStartedError,
+    EventNotFoundError,
+    InsufficientSeatsError,
+)
 from app.models.event import Event, EventCategory
 
 
@@ -15,6 +20,39 @@ class EventRepository:
 
     def get_by_id(self, event_id: uuid.UUID) -> Event | None:
         return self._session.get(Event, event_id)
+
+    def reserve_for_booking(
+        self,
+        *,
+        event_id: uuid.UUID,
+        tickets: int,
+        now: datetime,
+    ) -> Decimal:
+        reservation = (
+            update(Event)
+            .where(
+                Event.id == event_id,
+                Event.available_seats >= tickets,
+                Event.event_datetime > now,
+            )
+            .values(
+                available_seats=Event.available_seats - tickets,
+                updated_at=func.now(),
+            )
+            .returning(Event.ticket_price)
+        )
+        ticket_price = self._session.scalar(reservation)
+        if ticket_price is not None:
+            return ticket_price
+
+        current_state = self._session.execute(
+            select(Event.event_datetime, Event.available_seats).where(Event.id == event_id)
+        ).one_or_none()
+        if current_state is None:
+            raise EventNotFoundError
+        if current_state.event_datetime <= now:
+            raise EventAlreadyStartedError
+        raise InsufficientSeatsError
 
     def get_by_event_code(self, event_code: str) -> Event | None:
         statement = select(Event).where(Event.event_code == event_code)

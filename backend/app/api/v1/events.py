@@ -1,3 +1,4 @@
+import logging
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated
@@ -5,15 +6,24 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.api.dependencies import require_role
+from app.api.dependencies import get_current_user, require_role
+from app.core.exceptions import (
+    EventAlreadyStartedError,
+    EventNotFoundError,
+    InsufficientSeatsError,
+)
 from app.db.session import get_db
 from app.models.event import Event
 from app.models.user import Role, User
 from app.repositories.event_repository import EventRepository
+from app.schemas.booking import BookingCreate, BookingResponse
 from app.schemas.event import EventCreate, EventPage, EventResponse, EventSearch, EventUpdate
+from app.services.booking_service import BookingService
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/events", tags=["events"])
 
@@ -45,6 +55,54 @@ def create_event(
             ) from error
         raise
     return EventResponse.model_validate(created)
+
+
+@router.post(
+    "/{event_id}/book",
+    response_model=BookingResponse,
+    status_code=status.HTTP_201_CREATED,
+    responses={
+        status.HTTP_401_UNAUTHORIZED: {"description": "Authentication required"},
+        status.HTTP_404_NOT_FOUND: {"description": "Event not found"},
+        status.HTTP_409_CONFLICT: {
+            "description": "Event has started or has insufficient available seats"
+        },
+    },
+)
+def create_booking(
+    event_id: uuid.UUID,
+    request: BookingCreate,
+    session: Annotated[Session, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> BookingResponse:
+    try:
+        booking = BookingService(session).create_booking(
+            user_id=current_user.id,
+            event_id=event_id,
+            tickets=request.tickets,
+        )
+    except EventNotFoundError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Event not found",
+        ) from error
+    except EventAlreadyStartedError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Event has already started",
+        ) from error
+    except InsufficientSeatsError as error:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Not enough seats available",
+        ) from error
+    except SQLAlchemyError as error:
+        logger.exception("Booking request failed due to a database error")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error",
+        ) from error
+    return BookingResponse.model_validate(booking)
 
 
 @router.get("", response_model=EventPage)

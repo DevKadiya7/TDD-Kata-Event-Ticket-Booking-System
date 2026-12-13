@@ -7,8 +7,10 @@ A secure FastAPI and PostgreSQL Event Ticket Booking System developed for the In
 Part 1 implements backend foundations and authentication. Part 2 adds the Event
 database foundation: its SQLAlchemy model, Pydantic schemas, repository, and
 PostgreSQL migration, plus Event Management APIs. Part 3 adds the Booking
-database foundation with User/Event relationships and a PostgreSQL migration.
-Booking APIs, cancellation behavior, and seat allocation remain out of scope.
+database foundation with User/Event relationships and a PostgreSQL migration,
+plus authenticated ticket booking with transactional seat allocation.
+Cancellation behavior, booking history, payments, and refunds remain out of
+scope.
 
 ## Technology Stack
 
@@ -31,8 +33,9 @@ configuration modules. Part 1 is complete: PostgreSQL persistence, password
 security, JWT authentication, registration/login, and database-backed role
 authorization are implemented. The Event model and persistence foundation are
 also implemented with Event Management APIs. The Booking model and database
-relationships are implemented; booking APIs and booking workflows remain out
-of scope.
+relationships are implemented. Booking creation uses a service and repository
+with a PostgreSQL conditional seat reservation and a single transaction for
+seat deduction and booking persistence.
 
 ## Database Design
 
@@ -87,8 +90,8 @@ The Booking migration creates a `bookings` table:
 Bookings belong to one user and one event; each can have multiple bookings.
 Multiple separate bookings for the same user and event are allowed. A Booking
 stores its own total-price snapshot, so a later Event price change does not
-change existing bookings. The Booking foundation does not yet add cancellation
-logic, seat allocation, or booking API endpoints.
+change existing bookings. Ticket booking atomically deducts seats as part of
+creating a Booking. Booking cancellation is not implemented.
 
 ## API Endpoints
 
@@ -97,6 +100,7 @@ logic, seat allocation, or booking API endpoints.
 - `GET /api/auth/me`
 - `GET /health`
 - `POST /api/events`
+- `POST /api/events/{event_id}/book`
 - `GET /api/events`
 - `GET /api/events/search`
 - `GET /api/events/{event_id}`
@@ -266,6 +270,50 @@ invalid categories, naive datetimes, invalid prices, and inconsistent seat
 counts return `422 Unprocessable Entity`. Other relevant errors are `401`
 for missing/invalid authentication, `403` for a non-ADMIN caller, `404` for
 unknown events, and `409` for duplicate event codes. Invalid UUIDs return `422`.
+
+## Ticket Booking API
+
+`POST /api/events/{event_id}/book` requires a bearer token. Any authenticated
+USER or ADMIN may book tickets; the user ID is taken from the database-backed
+authentication dependency, not from the request body.
+
+Request:
+
+```http
+POST /api/events/4c218c36-9095-47ce-9024-686316f03f7e/book
+Authorization: Bearer <access-token>
+Content-Type: application/json
+
+{"tickets": 2}
+```
+
+Successful response (`201 Created`):
+
+```json
+{
+  "id": "ef71c57e-9478-4aeb-bb3a-f053821340cb",
+  "user_id": "c1fd7adf-7a73-47dc-9854-413291683e66",
+  "event_id": "4c218c36-9095-47ce-9024-686316f03f7e",
+  "tickets": 2,
+  "total_price": "99.90",
+  "status": "CONFIRMED",
+  "booked_at": "2027-01-15T12:00:00Z",
+  "cancelled_at": null
+}
+```
+
+Ticket quantity must be a positive JSON integer. The event must exist, not have
+started, and have enough available seats. Invalid request data or UUIDs return
+`422`; unauthenticated requests return `401`; an unknown event returns `404`;
+an event that has started or has insufficient seats returns `409`. Unexpected
+database errors return a generic `500` response without exposing internals.
+
+The Event repository reserves seats with a PostgreSQL conditional
+`UPDATE ... WHERE available_seats >= requested_tickets AND event_datetime > now
+RETURNING ticket_price`. This single statement prevents overselling and
+provides the price used for the booking-time Decimal snapshot. The reservation
+and Booking insert are committed in the same transaction; an insert failure
+rolls back the seat deduction as well.
 
 ## Password Policy
 
