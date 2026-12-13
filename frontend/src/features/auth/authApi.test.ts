@@ -1,7 +1,6 @@
 import axios from 'axios'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { clearToken, writeToken } from './authStorage'
-import { getCurrentUser, login, register } from './authApi'
 
 vi.mock('axios', () => {
   const instance = {
@@ -10,7 +9,11 @@ vi.mock('axios', () => {
     interceptors: { request: { use: vi.fn() } },
   }
   return {
-    default: { create: vi.fn(() => instance) },
+    default: {
+      create: vi.fn(() => instance),
+      isAxiosError: (error: unknown) =>
+        typeof error === 'object' && error !== null && 'response' in error,
+    },
   }
 })
 
@@ -22,12 +25,17 @@ const user = {
 }
 
 describe('authentication API client', () => {
+  beforeEach(() => {
+    vi.resetModules()
+  })
+
   afterEach(() => {
     vi.clearAllMocks()
     clearToken()
   })
 
   it('posts the registration fields and returns the created user', async () => {
+    const { register } = await import('./authApi')
     const client = vi.mocked(axios.create).mock.results[0]?.value
     vi.mocked(client.post).mockResolvedValue({
       data: { message: 'User registered successfully', user },
@@ -48,6 +56,7 @@ describe('authentication API client', () => {
   })
 
   it('posts login credentials and returns the bearer token and user', async () => {
+    const { login } = await import('./authApi')
     const client = vi.mocked(axios.create).mock.results[0]?.value
     vi.mocked(client.post).mockResolvedValue({
       data: { access_token: 'access-token', token_type: 'bearer', user },
@@ -63,6 +72,7 @@ describe('authentication API client', () => {
   })
 
   it('attaches the session bearer token to the current-user request', async () => {
+    const { getCurrentUser } = await import('./authApi')
     const client = vi.mocked(axios.create).mock.results[0]?.value
     const requestInterceptor = vi.mocked(client.interceptors.request.use).mock.calls[0]?.[0]
     writeToken('session-access-token')
@@ -77,6 +87,7 @@ describe('authentication API client', () => {
   })
 
   it('surfaces the backend response for invalid credentials without leaking request data', async () => {
+    const { login } = await import('./authApi')
     const client = vi.mocked(axios.create).mock.results[0]?.value
     const backendError = {
       response: { status: 401, data: { detail: 'Invalid email or password' } },

@@ -1,8 +1,16 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
+
+vi.mock('../features/auth/authApi', () => ({
+  getCurrentUser: vi.fn(),
+  login: vi.fn(),
+  register: vi.fn().mockRejectedValue(
+    Object.assign(new Error('An account with this email already exists.'), { status: 409 }),
+  ),
+}))
 
 function renderRegister() {
   return render(

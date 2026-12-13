@@ -1,8 +1,16 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
+
+vi.mock('../features/auth/authApi', () => ({
+  getCurrentUser: vi.fn(),
+  login: vi.fn().mockRejectedValue(
+    Object.assign(new Error('Invalid email or password.'), { status: 401 }),
+  ),
+  register: vi.fn(),
+}))
 
 function renderLogin() {
   return render(
